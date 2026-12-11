@@ -1,0 +1,25 @@
+name: move
+on: workflow_dispatch
+jobs:
+  move:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+        scenario: [mover, straggler]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Run
+        run: bash test.sh ${{ matrix.scenario }}
+      - name: Logs
+        if: always()
+        run: for f in /tmp/move/*.log; do echo "=== $f"; cat "$f"; done; cat ~/Library/Logs/SlayZone/bundle-move.log 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: logs-${{ matrix.os }}-${{ matrix.scenario }}
+          path: /tmp/move
