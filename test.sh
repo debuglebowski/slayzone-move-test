@@ -72,6 +72,8 @@ grep -q "squirrel error\|Could not locate update bundle" "$W/$STEP.log" && fail 
 quit_app
 grep -q '"result":"swap-on-quit"' "$W/$STEP.log" || { tail -40 "$W/$STEP.log"; fail "no swap-on-quit"; }
 grep "quit did not reach will-quit" "$W/$STEP.log" && echo "note: quit watchdog fired (force exit)"
+grep "keychain-handover\|\"keychain\":" "$W/$STEP.log"
+grep -q '"keychain":"done"' "$W/$STEP.log" || fail "keychain not handed over"
 wait_installed zone.slay.app 99.0.1 120
 
 # 3. The moved app: signature, passkeys, boots, same data.
@@ -84,7 +86,10 @@ for t in 5 12 20 30; do sleep $((t - ${last:-0})); last=$t
   screencapture -x "$W/boot-new-${t}s.png" 2>/dev/null || true
   echo "t=${t}s SecurityAgent: $(pgrep -l SecurityAgent | tr '\n' ' ')"
 done
-grep "hub-credentials-key" "$W/boot-new.log" || echo "keychain: no wait"
+grep -q "keychain has not answered" "$W/boot-new.log" && fail "keychain prompt in the moved app"
+ls "$W"/*.png >/dev/null 2>&1 && pgrep -q SecurityAgent && echo "note: SecurityAgent running (see screenshots)"
+grep -q "key cannot be read\|new key minted" "$W/boot-new.log" && fail "moved app lost the old key"
+echo "keychain: answered, no prompt, old key read"
 sleep 10
 acl after-new
 kill -0 "$PID" 2>/dev/null || { cat "$W/boot-new.log"; fail "moved app died at boot"; }
