@@ -2,13 +2,17 @@ name: kc
 on: workflow_dispatch
 jobs:
   kc:
+    strategy:
+      fail-fast: false
+      matrix:
+        exp: [e2, e3]
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
-      - run: bash kc-test.sh
+      - run: bash kc-test.sh ${{ matrix.exp }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: kc
+          name: kc-${{ matrix.exp }}
           path: /tmp/kc

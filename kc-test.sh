@@ -23,6 +23,8 @@ run() { # run <label> <binary> <args...>
 }
 security show-keychain-info ~/Library/Keychains/login.keychain-db 2>&1 | head -2
 
+EXP=${1:-all}
+if [ "$EXP" = all ] || [ "$EXP" = e1 ]; then
 echo "== E0 control: B reads A's item"
 run e0-create $A create s0
 run e0-B-read "$BSTAGE/Contents/MacOS/kc" read s0
@@ -36,6 +38,9 @@ mv "$BSTAGE" "$BFINAL"
 run e1-B-read "$BFINAL/Contents/MacOS/kc" read s1
 run e1-A-read $A read s1
 
+fi
+mv "$BSTAGE" "$BFINAL" 2>/dev/null || true
+if [ "$EXP" = all ] || [ "$EXP" = e2 ]; then
 echo "== E2: A re-creates the item with access [A, B]; B reads"
 run e2-create $A create s2
 run e2-recreate $A recreate s2 "$BFINAL"
@@ -43,8 +48,11 @@ run e2-acl $A acl s2
 run e2-B-read "$BFINAL/Contents/MacOS/kc" read s2
 run e2-A-read $A read s2
 
+fi
+if [ "$EXP" = all ] || [ "$EXP" = e3 ]; then
 echo "== E3: C (other binary, A's id) reads A's item"
 run e3-create $A create s3
 run e3-C-read $C read s3
 run e3-C-grant $C grant s3 "$BFINAL"
 run e3-B-read "$BFINAL/Contents/MacOS/kc" read s3
+fi
