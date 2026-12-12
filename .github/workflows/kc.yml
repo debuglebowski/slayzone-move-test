@@ -1,0 +1,14 @@
+name: kc
+on: workflow_dispatch
+jobs:
+  kc:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash kc-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kc
+          path: /tmp/kc
