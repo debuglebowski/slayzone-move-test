@@ -43,8 +43,8 @@ wait_installed() { # wait_installed <id> <version> <seconds>
   state
 }
 
-gh release download "$( [ "$SCENARIO" = straggler ] && echo v98.0.0 || echo v99.0.0 )" -p "$ZIP" -D "$W/start" || fail download
-ditto -x -k "$W/start/$ZIP" /Applications/ || fail unzip
+gh release download "$( [ "$SCENARIO" = straggler ] && echo v98.0.0 || echo v99.0.0 )" -p "$ZIP" -D /tmp/movestart || fail download
+ditto -x -k "/tmp/movestart/$ZIP" /Applications/ || fail unzip
 state
 xattr -l "$A" | head -3
 
@@ -77,8 +77,16 @@ wait_installed zone.slay.app 99.0.1 120
 # 3. The moved app: signature, passkeys, boots, same data.
 codesign --verify --deep --strict "$A" || fail "signature"
 codesign -d --entitlements - --xml "$A" 2>/dev/null | grep -q "zone.slay.app.webauthn" || fail "no passkeys group"
+acl() { security dump-keychain -a ~/Library/Keychains/login.keychain-db 2>/dev/null | grep -A40 '"SlayZone Safe Storage"' | head -60 > "$W/acl-$1.txt"; echo "acl-$1: $(grep -c . "$W/acl-$1.txt") lines"; }
+acl before-new
 launch boot-new
-sleep 40
+for t in 5 12 20 30; do sleep $((t - ${last:-0})); last=$t
+  screencapture -x "$W/boot-new-${t}s.png" 2>/dev/null || true
+  echo "t=${t}s SecurityAgent: $(pgrep -l SecurityAgent | tr '\n' ' ')"
+done
+grep "hub-credentials-key" "$W/boot-new.log" || echo "keychain: no wait"
+sleep 10
+acl after-new
 kill -0 "$PID" 2>/dev/null || { cat "$W/boot-new.log"; fail "moved app died at boot"; }
 grep -q "Touch ID authenticator on" "$W/boot-new.log" && echo "passkeys: Touch ID authenticator on" || echo "WARN: no passkeys line"
 grep -c "\[updater\]" "$W/boot-new.log" || true
@@ -88,6 +96,6 @@ diff "$W/slayzone-stable-before.txt" "$W/slayzone-stable-after.txt" && echo "~/.
 security dump-keychain -a ~/Library/Keychains/login.keychain-db 2>/dev/null | grep -B2 -A2 "zone.slay.app\"" | head -20 > "$W/keychain-acl.txt" || true
 pgrep -fl "SlayZone" > "$W/processes.txt" || true
 cat "$W/processes.txt"
-quit_app
+kill -TERM "$PID"; sleep 70; kill -0 "$PID" 2>/dev/null && { echo "WARN: moved app still running 70s after quit"; kill -9 "$PID"; }
 ls -d "$TMPDIR"slz-bundle-move-* 2>/dev/null && fail "stage dir left behind"
 echo "PASS: $SCENARIO"
