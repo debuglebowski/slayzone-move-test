@@ -70,7 +70,8 @@ fi
 wait_for "$STEP" 'bundle-move {"result":"staged"' 600
 grep -q "squirrel error\|Could not locate update bundle" "$W/$STEP.log" && fail "Squirrel saw the new-id update"
 quit_app
-wait_for "$STEP" '"result":"swap-on-quit"' 5
+grep -q '"result":"swap-on-quit"' "$W/$STEP.log" || { tail -40 "$W/$STEP.log"; fail "no swap-on-quit"; }
+grep "quit did not reach will-quit" "$W/$STEP.log" && echo "note: quit watchdog fired (force exit)"
 wait_installed zone.slay.app 99.0.1 120
 
 # 3. The moved app: signature, passkeys, boots, same data.
