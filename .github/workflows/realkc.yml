@@ -1,0 +1,16 @@
+name: realkc
+on: workflow_dispatch
+jobs:
+  realkc:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash real-kc.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: realkc
+          path: /tmp/kc
