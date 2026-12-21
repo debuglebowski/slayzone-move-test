@@ -31,10 +31,11 @@ state
 "$A/Contents/MacOS/SlayZone" > "$W/boot1.log" 2>&1 &
 PID=$!
 wait_for boot1 'bundle-move {"result":"staged"' 900
+echo marker > "$HOME/Library/Application Support/SlayZone/move-test-marker.txt" 2>/dev/null || echo "no userData dir: $(ls "$HOME/Library/Application Support")"
 grep "\[updater\]" "$W/boot1.log" | head -20
 stage_state
 
-if [ "$SCENARIO" = dirhelper ]; then
+if [ "$SCENARIO" = dirhelper ] || [ "$SCENARIO" = recover ]; then
   echo "=== running macOS dirhelper (its daily \$TMPDIR clean)"
   launchctl print system/com.apple.bsd.dirhelper 2>&1 | grep -E "state|runs" | head -3
   sudo launchctl kickstart -k system/com.apple.bsd.dirhelper || echo "kickstart failed"
@@ -62,3 +63,17 @@ echo "dialog: $(dialog_text)"
 screencapture -x "$W/after-open.png" 2>/dev/null || true
 sleep 20
 pgrep -fl "SlayZone.app/Contents/MacOS/SlayZone" && echo "RESULT: moved app RUNS" || echo "RESULT: app NOT running"
+
+if [ "$SCENARIO" = recover ]; then
+  echo "=== recover: fresh v0.48.0 over the broken app (as a DMG drag-install)"
+  pkill -f CoreServicesUIAgent 2>/dev/null || true
+  gh release download v0.48.0 -R debuglebowski/slayzone -p "SlayZone-$ARCH.zip" -D /tmp/new || fail download48
+  rm -rf "$A" && ditto -x -k "/tmp/new/SlayZone-$ARCH.zip" /Applications/ || fail unzip48
+  state
+  "$A/Contents/MacOS/SlayZone" > "$W/boot-recover.log" 2>&1 &
+  PID=$!
+  for t in 5 15 30; do sleep 5; [ $t -gt 5 ] && sleep $((t - 10)); screencapture -x "$W/recover-${t}s.png" 2>/dev/null || true; echo "t~${t}s SecurityAgent: $(pgrep -l SecurityAgent | tr '\n' ' ')"; done
+  grep -E "keychain|key cannot be read|new key minted|Safe Storage" "$W/boot-recover.log" | head -10
+  kill -0 "$PID" 2>/dev/null && echo "RESULT: reinstalled app RUNS" || { tail -30 "$W/boot-recover.log"; echo "RESULT: reinstalled app died"; }
+  [ "$(cat "$HOME/Library/Application Support/SlayZone/move-test-marker.txt" 2>/dev/null)" = marker ] && echo "userData marker kept" || echo "userData marker MISSING"
+fi
