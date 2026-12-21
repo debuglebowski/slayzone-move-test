@@ -1,0 +1,24 @@
+name: real
+on: workflow_dispatch
+jobs:
+  real:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, scenario: control }
+          - { os: macos-latest, scenario: dirhelper }
+          - { os: macos-15-intel, scenario: dirhelper }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Run
+        run: bash real.sh ${{ matrix.scenario }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-${{ matrix.os }}-${{ matrix.scenario }}
+          path: /tmp/move
