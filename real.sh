@@ -26,6 +26,12 @@ dialog_text() { osascript -e 'tell application "System Events" to tell process "
 
 gh release download v0.47.0 -R debuglebowski/slayzone -p "SlayZone-$ARCH.zip" -D /tmp/start || fail download
 ditto -x -k "/tmp/start/SlayZone-$ARCH.zip" /Applications/ || fail unzip
+if [ "$SCENARIO" = fixed ]; then
+  # Same published app, reading this repo's releases: v0.48.0 here = the published zips
+  # re-packed by scripts/release/keep-mac-update-files.mjs.
+  sed -i '' 's/^repo: .*/repo: slayzone-move-test/' "$A/Contents/Resources/app-update.yml"
+  cat "$A/Contents/Resources/app-update.yml"
+fi
 state
 
 "$A/Contents/MacOS/SlayZone" > "$W/boot1.log" 2>&1 &
@@ -35,13 +41,15 @@ echo marker > "$HOME/Library/Application Support/SlayZone/move-test-marker.txt" 
 grep "\[updater\]" "$W/boot1.log" | head -20
 stage_state
 
-if [ "$SCENARIO" = dirhelper ] || [ "$SCENARIO" = recover ]; then
+if [ "$SCENARIO" = dirhelper ] || [ "$SCENARIO" = recover ] || [ "$SCENARIO" = fixed ]; then
+  echo old > "$TMPDIR/canary-old-file"; touch -t 202612010000 "$TMPDIR/canary-old-file"
   echo "=== running macOS dirhelper (its daily \$TMPDIR clean)"
   launchctl print system/com.apple.bsd.dirhelper 2>&1 | grep -E "state|runs" | head -3
   sudo launchctl kickstart -k system/com.apple.bsd.dirhelper || echo "kickstart failed"
   sleep 30
   launchctl print system/com.apple.bsd.dirhelper 2>&1 | grep -E "state|runs" | head -3
   sudo log show --last 3m --predicate 'process == "dirhelper"' --info --style compact 2>/dev/null | tail -10
+  [ -e "$TMPDIR/canary-old-file" ] && echo "CANARY: still there (cleaner did NOT run)" || echo "CANARY: deleted (cleaner ran)"
   stage_state
 fi
 

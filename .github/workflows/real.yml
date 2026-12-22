@@ -6,9 +6,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-15-intel, scenario: control }
-          - { os: macos-15-intel, scenario: recover }
-          - { os: macos-15, scenario: recover }
+          - { os: macos-15, scenario: fixed }
+          - { os: macos-15-intel, scenario: fixed }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
